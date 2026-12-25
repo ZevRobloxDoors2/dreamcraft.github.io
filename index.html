@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dreamcraft</title>
+    <meta name="description" content="A browser-based 3D voxel block-building game powered by Three.js.">
+    <meta property="og:title" content="Dreamcraft">
+    <meta property="og:description" content="A browser-based 3D voxel block-building game powered by Three.js.">
     <link rel="stylesheet" href="CSS/style.css">
     <script type="importmap">
         {
@@ -16,81 +19,411 @@
 </head>
 <body>
     <canvas id="gameCanvas"></canvas>
+    <div id="underwaterTint" style="display: none;"></div>
+    <div id="lavaTint" style="display: none;"></div>
+    <div id="damageFlash"></div>
     <div id="crosshair" style="display: none;">+</div>
+    <div id="bowChargeWrap" style="display: none;"><div id="bowChargeFill"></div></div>
+    <div id="debugOverlay" style="display: none;"></div>
+    <div id="worldToast" class="mc-toast">
+        <div class="mc-toast-icons">
+            <img id="toastCornerIcon" class="mc-toast-corner" alt="">
+            <img id="toastMainIcon" class="mc-toast-main" alt="">
+        </div>
+        <div class="mc-toast-text">
+            <div id="toastTitle" class="mc-toast-title">New Recipes Unlocked!</div>
+            <div id="toastSub" class="mc-toast-sub">Check your recipe book</div>
+        </div>
+    </div>
 
     <div id="uiContainer">
-        <div id="mainMenu">
+        <div id="launcherScreen" class="launcher-screen">
+            <div id="launcherStars" class="launcher-stars"></div>
+
+            <nav class="launcher-nav">
+                <div class="launcher-brand">
+                    <span class="brand-cube"></span>
+                    <span class="brand-name">dreamcraft</span>
+                </div>
+                <div class="launcher-links">
+                    <button id="navHomeBtn" class="launcher-link active">Home</button>
+                    <button id="navPlayBtn" class="launcher-link">Play</button>
+                    <button id="navServersBtn" class="launcher-link">Servers</button>
+                    <button id="navWorldsBtn" class="launcher-link">Worlds</button>
+                    <button id="launcherSettingsBtn" class="launcher-link">Settings</button>
+                </div>
+                <div class="launcher-actions">
+                    <button id="navSoundBtn" class="launcher-icon-btn" title="Toggle Sound">🔊</button>
+                    <button id="navPlayNowBtn" class="launcher-pill-btn pill-orange">PLAY NOW</button>
+                    <button id="navNewWorldBtn" class="launcher-pill-btn pill-green">NEW SEED</button>
+                </div>
+            </nav>
+
+            <div class="launcher-content">
+                <div class="launcher-grid">
+                    <button id="betaCardPlayBtn" class="version-card active" type="button">
+                        <div class="version-art-wrap">
+                            <img src="textures/ui/dreamcraft-beta.png" alt="Dreamcraft Beta Version" class="version-art">
+                        </div>
+                        <div class="version-card-footer">
+                            <span class="version-label">Beta 1.0</span>
+                            <span class="version-play-circle">▶</span>
+                        </div>
+                    </button>
+                </div>
+
+                <aside class="launcher-sidebar">
+                    <div class="sidebar-card">
+                        <div class="sidebar-eyebrow">SELECTED VERSION</div>
+                        <h2 class="sidebar-title">Dreamcraft Beta</h2>
+                        <p class="sidebar-desc">Explore infinite terrain, dig into deep lava caverns, tame wild companions, and discover 144 crafting recipes.</p>
+                        <div class="sidebar-meta">
+                            <span id="launcherSeedLabel">Seed: Random</span>
+                            <span>Survival</span>
+                        </div>
+                        <button id="sidebarPlayBtn" class="launcher-cta">PLAY</button>
+                    </div>
+
+                    <div class="sidebar-card sidebar-controls">
+                        <div class="sidebar-eyebrow">CONTROLS</div>
+                        <div class="ctrl-row"><span>Move / Jump</span><span>WASD · Space</span></div>
+                        <div class="ctrl-row"><span>Sneak / Sprint</span><span>Shift · Ctrl/R</span></div>
+                        <div class="ctrl-row"><span>Inventory</span><span>E</span></div>
+                        <div class="ctrl-row"><span>Break / Attack</span><span>Left Click</span></div>
+                        <div class="ctrl-row"><span>Place / Interact</span><span>Right Click · F</span></div>
+                    </div>
+                </aside>
+            </div>
+        </div>
+
+        <div id="loadingScreen" class="loading-screen" style="display: none;">
+            <div class="loading-inner">
+                <div class="loading-bar-frame">
+                    <div id="loadingBarFill" class="loading-bar-fill"></div>
+                </div>
+                <div id="loadingStageLabel" class="loading-stage-label">Initializing Dreamcraft</div>
+                <div id="loadingElapsed" class="loading-elapsed">0.0 s</div>
+
+                <div id="loadingChecklist" class="loading-checklist"></div>
+
+                <div class="loading-divider"></div>
+                <div id="loadingLog" class="loading-log"></div>
+            </div>
+        </div>
+
+        <div id="mainMenu" class="classic-menu" style="display: none;">
             <div class="title-container">
                 <h1 class="bedrock-title">Dreamcraft</h1>
-                <div class="splash-text">Now with Trees!</div>
+                <div class="splash-text">Now with Caves &amp; Mobs!</div>
             </div>
             <div class="bedrock-button-stack">
                 <button id="playMenuButton" class="mc-button">Play</button>
+                <button id="multiplayerMenuBtn" class="mc-button">Multiplayer</button>
                 <button id="settingsButton" class="mc-button">Settings</button>
-                <button id="marketplaceButton" class="mc-button">Marketplace</button>
+                <button id="backToLauncherBtn" class="mc-button">Back to Launcher</button>
+            </div>
+            <div class="menu-footer">WASD Move · Space Jump/Swim · Shift Sneak · E Inventory · Left Break/Attack · Right/F Place/Interact</div>
+        </div>
+
+        <div id="worldLoadingScreen" class="world-loading-screen" style="display: none;">
+            <div class="wl-title">DREAMCRAFT</div>
+            <div class="wl-panel">
+                <div class="wl-header">Loading...</div>
+                <div class="wl-inner">
+                    <div id="wlTipText" class="wl-tip">You have endless lives, but your items drop when you die. Hurry back to pick them up!</div>
+                    <div id="wlProgressBar" class="wl-progress-bar"></div>
+                </div>
             </div>
         </div>
 
         <div id="worldScreen" style="display: none;">
             <div class="java-world-box">
                 <h1 class="java-title">Select World</h1>
-                <div class="world-list">
-                    <div class="world-item">
-                        <strong>New World</strong><br>
-                        <span style="color: #aaa; font-size: 16px;">Survival Mode, Version 1.0</span>
-                    </div>
+                <div class="world-sync-bar">
+                    <span id="worldSyncStatus" class="world-sync-status">Local saves ready · Set a username for Firebase cloud sync</span>
+                    <button id="worldRefreshBtn" class="mc-button small-btn world-refresh-btn">Refresh</button>
                 </div>
+                <div class="world-create-row">
+                    <input id="newWorldNameInput" class="mp-input" type="text" maxlength="40" placeholder="New world name">
+                    <input id="newWorldSeedInput" class="mp-input world-seed-input" type="text" maxlength="6" placeholder="Seed">
+                    <button id="createWorldButton" class="mc-button small-btn world-create-btn">Create</button>
+                </div>
+                <div id="worldList" class="world-list"></div>
                 <div class="java-button-row">
-                    <button id="createWorldButton" class="mc-button">Play Selected World</button>
+                    <button id="newSeedButton" class="mc-button">Quick Play</button>
                     <button id="backButton" class="mc-button">Cancel</button>
                 </div>
             </div>
         </div>
 
-        <div id="inventoryUI" style="display: none;">
-            <div class="inventory-window">
-                <div class="inv-top-row">
-                    <div class="player-preview-box">
-                        <span>Player Preview</span>
+        <div id="multiplayerScreen" style="display: none;">
+            <div class="mc-panel mp-panel">
+                <h2 class="panel-title">Multiplayer Rooms</h2>
+
+                <div id="mpUsernameSetup" class="mp-username-setup">
+                    <div class="mp-username-label">Choose a username (3-16 chars, letters, numbers, _ or -)</div>
+                    <div class="mp-row">
+                        <input id="mpUsernameInput" class="mp-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Create username">
+                        <button id="mpSetUsernameBtn" class="mc-button small-btn mp-auth-btn">Set Name</button>
                     </div>
-                    
-                    <div class="crafting-section">
-                        <h3>Crafting</h3>
-                        <div class="crafting-container">
-                            <div class="crafting-grid">
-                                <div class="inv-slot" data-craft-slot="1"></div>
-                                <div class="inv-slot" data-craft-slot="2"></div>
-                                <div class="inv-slot" data-craft-slot="3"></div>
-                                <div class="inv-slot" data-craft-slot="4"></div>
-                            </div>
-                            <div class="crafting-arrow">➔</div>
-                            <div class="inv-slot result-slot"></div>
+                </div>
+
+                <div id="mpAuthBar" class="mp-auth-bar" style="display: none;">
+                    <div id="mpUserLabel" class="mp-user-label">Player</div>
+                    <button id="mpAuthBtn" class="mc-button small-btn mp-auth-btn">Change</button>
+                </div>
+
+                <div id="mpStatusMsg" class="mp-status-msg"></div>
+
+                <div id="mpSignedInControls" class="mp-controls" style="display: none;">
+                    <div class="mp-row">
+                        <input id="mpCreateNameInput" class="mp-input" type="text" maxlength="40" placeholder="Room name (e.g. Meadow Friends)">
+                        <button id="mpCreateRoomBtn" class="mc-button small-btn mp-action-btn">Create</button>
+                    </div>
+
+                    <div class="mp-row">
+                        <input id="mpJoinCodeInput" class="mp-input mp-code-input" type="text" maxlength="20" placeholder="Room code (e.g. AB3K9Q)">
+                        <button id="mpJoinCodeBtn" class="mc-button small-btn mp-action-btn">Join Code</button>
+                    </div>
+
+                    <div class="mp-list-header">
+                        <span>Open Rooms</span>
+                        <button id="mpRefreshRoomsBtn" class="mc-button small-btn mp-refresh-btn">Refresh</button>
+                    </div>
+                    <div id="mpRoomList" class="mp-room-list">
+                        <div class="mp-empty">Click Refresh to browse open rooms.</div>
+                    </div>
+                </div>
+
+                <button id="mpBackButton" class="mc-button">Back</button>
+            </div>
+        </div>
+
+        <!-- Settings -->
+        <div id="settingsScreen" style="display: none;">
+            <div class="mc-panel settings-panel">
+                <h2 class="panel-title">Settings</h2>
+                <div class="setting-row">
+                    <label for="sensSlider">Mouse Sensitivity</label>
+                    <input id="sensSlider" type="range" min="0.4" max="2.5" step="0.1" value="1.0">
+                    <span id="sensValue">1.0×</span>
+                </div>
+                <div class="setting-row">
+                    <label for="fovSlider">Field of View</label>
+                    <input id="fovSlider" type="range" min="60" max="100" step="1" value="75">
+                    <span id="fovValue">75°</span>
+                </div>
+                <div class="setting-row">
+                    <label for="fogSlider">Render Fog</label>
+                    <input id="fogSlider" type="range" min="0.008" max="0.032" step="0.002" value="0.017">
+                    <span id="fogValue">Normal</span>
+                </div>
+                <div class="setting-row">
+                    <label for="timeSelect">Time of Day</label>
+                    <select id="timeSelect">
+                        <option value="auto" selected>Day/Night Cycle</option>
+                        <option value="day">Day</option>
+                        <option value="sunset">Sunset</option>
+                        <option value="night">Night</option>
+                    </select>
+                </div>
+                <div class="setting-row checkbox-row">
+                    <label for="soundToggle">Sound Effects</label>
+                    <input id="soundToggle" type="checkbox" checked>
+                </div>
+                <button id="settingsBackButton" class="mc-button">Done</button>
+            </div>
+        </div>
+
+        <!-- Pause Menu -->
+        <div id="pauseScreen" style="display: none;">
+            <div class="mc-panel pause-panel">
+                <h2 class="panel-title">Game Paused</h2>
+                <button id="resumeButton" class="mc-button">Back to Game</button>
+                <button id="pauseSettingsButton" class="mc-button">Settings</button>
+                <button id="pauseRegenButton" class="mc-button">Generate New World</button>
+                <button id="pauseLeaveRoomBtn" class="mc-button" style="display: none;">Leave Room</button>
+                <button id="quitToMenuButton" class="mc-button">Save &amp; Quit</button>
+            </div>
+        </div>
+
+        <!-- Death / Respawn -->
+        <div id="deathScreen" style="display: none;">
+            <div class="death-box">
+                <h1 class="death-title">You Died!</h1>
+                <button id="respawnButton" class="mc-button">Respawn</button>
+            </div>
+        </div>
+
+        <!-- Shared Inventory / 3x3 Crafting Table Modal with Tabbed Recipe Book -->
+        <div id="inventoryUI" style="display: none;">
+            <div class="inv-shell">
+                <!-- Left: Tabbed Recipe Book -->
+                <div id="recipeBookPanel" class="recipe-book-panel">
+                    <div class="rb-tabs">
+                        <button class="rb-tab active" data-cat="building" title="Building">🧱</button>
+                        <button class="rb-tab" data-cat="equipment" title="Equipment">⚔</button>
+                        <button class="rb-tab" data-cat="misc" title="Misc">🛏</button>
+                        <button class="rb-tab" data-cat="nature" title="Nature">🌿</button>
+                        <button class="rb-tab rb-tab-search" data-cat="search" title="Search">🔍</button>
+                    </div>
+                    <div class="rb-body">
+                        <div class="rb-header">
+                            <span id="rbHeaderTitle" class="rb-title">Items</span>
+                            <input id="rbSearchInput" class="rb-search-input" type="text" placeholder="Search..." style="display: none;">
+                            <button id="rbCraftableToggle" class="rb-filter-btn" title="Toggle Craftable Only">
+                                <span class="rb-filter-label">All</span>
+                            </button>
+                        </div>
+                        <div id="recipeGrid" class="rb-grid"></div>
+                        <div class="rb-pager">
+                            <button id="rbPrevPage" class="rb-page-btn">◀</button>
+                            <span id="rbPageInfo" class="rb-page-info">1 / 1</span>
+                            <button id="rbNextPage" class="rb-page-btn">▶</button>
                         </div>
                     </div>
                 </div>
 
-                <h2>Inventory</h2>
-                <div class="inventory-grid">
-                    <script>
-                        for(let i=0; i<27; i++) document.write('<div class="inv-slot"></div>');
-                    </script>
+                <!-- Right: 2x2 Survival Inventory Window (2nd Reference Image) -->
+                <div id="survivalInvWindow" class="inventory-window">
+                    <div class="inv-top-row">
+                        <div id="armorSlots" class="armor-column">
+                            <div class="inv-slot armor-slot" data-armor="0" title="Helmet"><span class="slot-silhouette">⌒</span></div>
+                            <div class="inv-slot armor-slot" data-armor="1" title="Chestplate"><span class="slot-silhouette">⛨</span></div>
+                            <div class="inv-slot armor-slot" data-armor="2" title="Leggings"><span class="slot-silhouette">∏</span></div>
+                            <div class="inv-slot armor-slot" data-armor="3" title="Boots"><span class="slot-silhouette">∟</span></div>
+                        </div>
+
+                        <div class="player-preview-box">
+                            <div class="mini-steve">
+                                <div class="steve-head"></div>
+                                <div class="steve-body"></div>
+                                <div class="steve-legs"></div>
+                            </div>
+                        </div>
+
+                        <div class="offhand-wrap">
+                            <div id="offhandSlot" class="inv-slot offhand-slot" title="Offhand / Shield"><span class="slot-silhouette">⛨</span></div>
+                        </div>
+
+                        <div class="crafting-section">
+                            <div class="inv-section-title">Crafting</div>
+                            <div class="crafting-container">
+                                <button id="toggleRecipeBookBtn" class="recipe-book-toggle-btn" title="Toggle Recipe Book">📗</button>
+                                <div id="craftGrid" class="crafting-grid"></div>
+                                <div class="crafting-arrow">➜</div>
+                                <div id="craftResultSlot" class="inv-slot result-slot"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="inventoryGrid" class="inventory-grid"></div>
+                    <div id="invHotbarGrid" class="inventory-grid hotbar-mirror"></div>
+
+                    <div class="inv-actions">
+                        <span class="inv-hint">LMB move · RMB split · E close</span>
+                        <button id="closeInventoryButton" class="mc-button small-btn">Close</button>
+                    </div>
+                </div>
+
+                <!-- Right: 3x3 Crafting Table Window (1st Reference Image) -->
+                <div id="craftingTableWindow" class="inventory-window table-window" style="display: none;">
+                    <div class="table-top-row">
+                        <button id="toggleRecipeBookBtn3x3" class="recipe-book-toggle-btn" title="Toggle Recipe Book">📗</button>
+                        <div class="table-craft-wrap">
+                            <div class="inv-section-title">Crafting</div>
+                            <div class="crafting-container">
+                                <div id="craftGrid3x3" class="crafting-grid grid-3x3"></div>
+                                <div class="crafting-arrow table-arrow">➜</div>
+                                <div id="craftResultSlot3x3" class="inv-slot result-slot"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="inv-section-title inv-label-tight">Inventory</div>
+                    <div id="tableInventoryGrid" class="inventory-grid"></div>
+                    <div id="tableHotbarGrid" class="inventory-grid hotbar-mirror"></div>
+
+                    <div class="inv-actions">
+                        <span class="inv-hint">LMB move · RMB split · E/Esc close</span>
+                        <button id="closeTableButton" class="mc-button small-btn">Close</button>
+                    </div>
+                </div>
+
+                <div id="chestWindow" class="inventory-window container-window" style="display: none;">
+                    <div class="inv-section-title">Chest</div>
+                    <div id="chestGrid" class="inventory-grid chest-grid"></div>
+                    <div class="inv-section-title inv-label-tight">Inventory</div>
+                    <div id="chestInventoryGrid" class="inventory-grid"></div>
+                    <div id="chestHotbarGrid" class="inventory-grid hotbar-mirror"></div>
+                    <div class="inv-actions">
+                        <span class="inv-hint">LMB move · RMB split · E/Esc close</span>
+                        <button id="closeChestButton" class="mc-button small-btn">Close</button>
+                    </div>
+                </div>
+
+                <div id="furnaceWindow" class="inventory-window container-window" style="display: none;">
+                    <div class="inv-section-title">Furnace</div>
+                    <div class="furnace-layout">
+                        <div class="furnace-col">
+                            <div class="furnace-label">Input</div>
+                            <div id="furnaceInputSlot" class="inv-slot"></div>
+                            <div class="furnace-flame-track">
+                                <div id="furnaceFlameFill" class="furnace-flame-fill"></div>
+                            </div>
+                            <div id="furnaceFuelSlot" class="inv-slot"></div>
+                            <div class="furnace-label">Fuel</div>
+                        </div>
+                        <div class="furnace-arrow-track">
+                            <div class="furnace-arrow-bg">➜</div>
+                            <div id="furnaceArrowFill" class="furnace-arrow-fill">➜</div>
+                        </div>
+                        <div class="furnace-col">
+                            <div class="furnace-label">Output</div>
+                            <div id="furnaceOutputSlot" class="inv-slot result-slot"></div>
+                        </div>
+                    </div>
+                    <div class="inv-section-title inv-label-tight">Inventory</div>
+                    <div id="furnaceInventoryGrid" class="inventory-grid"></div>
+                    <div id="furnaceHotbarGrid" class="inventory-grid hotbar-mirror"></div>
+                    <div class="inv-actions">
+                        <span class="inv-hint">Ore/Food + Coal/Wood · E/Esc close</span>
+                        <button id="closeFurnaceButton" class="mc-button small-btn">Close</button>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
+    <!-- Minecraft-style Purple Border Recipe Tooltip -->
+    <div id="recipeTooltip" style="display: none;"></div>
+    <div id="cursorGhost" class="cursor-ghost" style="display: none;"></div>
+
+    <!-- Playing HUD -->
     <div id="hud" style="display: none;">
-        <div id="healthBar"></div>
-        <div id="hotbar">
-            <div class="inv-slot active" data-slot="1"></div>
-            <div class="inv-slot" data-slot="2"></div>
-            <div class="inv-slot" data-slot="3"></div>
-            <div class="inv-slot" data-slot="4"></div>
-            <div class="inv-slot" data-slot="5"></div>
-            <div class="inv-slot" data-slot="6"></div>
-            <div class="inv-slot" data-slot="7"></div>
-            <div class="inv-slot" data-slot="8"></div>
-            <div class="inv-slot" data-slot="9"></div>
+        <div id="itemNameToast"></div>
+        <div id="vitalsRow">
+            <div class="left-vitals">
+                <div id="armorBar" style="display: none;"></div>
+                <div id="healthBar"></div>
+            </div>
+            <div class="right-vitals">
+                <div id="bubbleBar" style="display: none;"></div>
+                <div id="hungerBar"></div>
+            </div>
+        </div>
+        <div id="hotbar"></div>
+    </div>
+
+    <div id="mpHudBadge" class="mp-hud-badge" style="display: none;">
+        <span id="mpHudCode">ROOM</span>
+        <span id="mpHudCount">1 player</span>
+    </div>
+
+    <div id="mpChatBox" class="mp-chat-box" style="display: none;">
+        <div id="mpChatLog" class="mp-chat-log"></div>
+        <div id="mpChatInputRow" class="mp-chat-input-row" style="display: none;">
+            <input id="mpChatInput" class="mp-chat-input" type="text" maxlength="160" placeholder="Press Enter to send, Esc to cancel...">
         </div>
     </div>
 

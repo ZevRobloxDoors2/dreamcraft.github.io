@@ -1,0 +1,190 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Room",
+      "description": "A joinable multiplayer Dreamcraft world room sharing a terrain seed, host time of day, and synced block edits.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "seed": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "closed"]
+        },
+        "dayTime": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "seed", "status", "createdAt", "updatedAt"]
+    },
+    "RoomPlayer": {
+      "title": "RoomPlayer",
+      "description": "Public in-world presence and voxel avatar position for a player inside a room.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 16,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "yaw": { "type": "number" },
+        "pitch": { "type": "number" },
+        "heldId": { "type": "number" },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "color", "x", "y", "z", "yaw", "pitch", "heldId", "updatedAt"]
+    },
+    "BlockEdit": {
+      "title": "BlockEdit",
+      "description": "A synchronized block placement or break at world integer coordinates.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "blockId": { "type": "number" },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["authorId", "x", "y", "z", "blockId", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A short chat message posted inside a multiplayer room.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 16,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "text", "createdAt"]
+    },
+    "UserWorld": {
+      "title": "UserWorld",
+      "description": "A private cloud-saved singleplayer Dreamcraft world belonging to one user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "seed": { "type": "number" },
+        "dayTime": { "type": "number" },
+        "deepCaves": { "type": "boolean" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "yaw": { "type": "number" },
+        "pitch": { "type": "number" },
+        "health": { "type": "number" },
+        "hunger": { "type": "number" },
+        "editsJson": { "type": "string", "maxLength": 200000 },
+        "inventoryJson": { "type": "string", "maxLength": 16000 },
+        "armorJson": { "type": "string", "maxLength": 4000 },
+        "offhandJson": { "type": "string", "maxLength": 1000 },
+        "chestsJson": { "type": "string", "maxLength": 60000 },
+        "furnacesJson": { "type": "string", "maxLength": 30000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "name", "seed", "dayTime", "deepCaves",
+        "x", "y", "z", "yaw", "pitch", "health", "hunger",
+        "editsJson", "inventoryJson", "armorJson", "offhandJson",
+        "chestsJson", "furnacesJson", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "Room" },
+      "description": "Multiplayer world rooms indexed by room code."
+    },
+    "/rooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "RoomPlayer" },
+      "description": "Live player avatars inside an active multiplayer room."
+    },
+    "/rooms/{roomId}/blockEdits/{editId}": {
+      "schema": { "$ref": "BlockEdit" },
+      "description": "Synchronized block placements and removals inside a room."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "ChatMessage" },
+      "description": "In-room player chat messages."
+    },
+    "/users/{userId}/worlds/{worldId}": {
+      "schema": { "$ref": "UserWorld" },
+      "description": "Private cloud-saved singleplayer worlds owned by each user."
+    }
+  }
+}

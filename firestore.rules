@@ -1,0 +1,262 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn();
+    }
+
+    function isValidUsername(name) {
+      return name is string && name.size() >= 3 && name.size() <= 16 && name.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function roomPath(roomId) {
+      return /databases/$(database)/documents/rooms/$(roomId);
+    }
+
+    function roomExists(roomId) {
+      return exists(roomPath(roomId));
+    }
+
+    function roomIsOpen(roomId) {
+      return roomExists(roomId) && get(roomPath(roomId)).data.status == 'open';
+    }
+
+    function isRoomOwner(roomId) {
+      return roomExists(roomId) && get(roomPath(roomId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'seed', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'seed', 'status', 'dayTime', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+        && data.seed is int && data.seed >= 0 && data.seed <= 999999
+        && data.status in ['open', 'closed']
+        && (!('dayTime' in data) || (data.dayTime is number && data.dayTime >= 0 && data.dayTime <= 1))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoomPlayer(data) {
+      return data.keys().hasAll(['uid', 'name', 'color', 'x', 'y', 'z', 'yaw', 'pitch', 'heldId', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'color', 'x', 'y', 'z', 'yaw', 'pitch', 'heldId', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && isValidUsername(data.name)
+        && data.color is string && data.color.size() == 7 && data.color.matches('^#[0-9a-fA-F]{6}$')
+        && data.x is number && data.x >= -100000 && data.x <= 100000
+        && data.y is number && data.y >= -100 && data.y <= 256
+        && data.z is number && data.z >= -100000 && data.z <= 100000
+        && data.yaw is number && data.yaw >= -1000 && data.yaw <= 1000
+        && data.pitch is number && data.pitch >= -3.2 && data.pitch <= 3.2
+        && data.heldId is int && data.heldId >= 0 && data.heldId <= 300
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBlockEdit(data) {
+      return data.keys().hasAll(['authorId', 'x', 'y', 'z', 'blockId', 'updatedAt'])
+        && data.keys().hasOnly(['authorId', 'x', 'y', 'z', 'blockId', 'updatedAt'])
+        && data.authorId is string && data.authorId == request.auth.uid && isValidId(data.authorId)
+        && data.x is int && data.x >= -100000 && data.x <= 100000
+        && data.y is int && data.y >= -64 && data.y <= 256
+        && data.z is int && data.z >= -100000 && data.z <= 100000
+        && data.blockId is int && data.blockId >= 0 && data.blockId <= 30
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['uid', 'name', 'text', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'name', 'text', 'createdAt'])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && isValidUsername(data.name)
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserWorld(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'seed', 'dayTime', 'deepCaves',
+          'x', 'y', 'z', 'yaw', 'pitch', 'health', 'hunger',
+          'editsJson', 'inventoryJson', 'armorJson', 'offhandJson',
+          'chestsJson', 'furnacesJson', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'seed', 'dayTime', 'deepCaves',
+          'x', 'y', 'z', 'yaw', 'pitch', 'health', 'hunger',
+          'editsJson', 'inventoryJson', 'armorJson', 'offhandJson',
+          'chestsJson', 'furnacesJson', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+        && data.seed is int && data.seed >= 0 && data.seed <= 999999
+        && data.dayTime is number && data.dayTime >= 0 && data.dayTime <= 1
+        && data.deepCaves is bool
+        && data.x is number && data.x >= -100000 && data.x <= 100000
+        && data.y is number && data.y >= -100 && data.y <= 256
+        && data.z is number && data.z >= -100000 && data.z <= 100000
+        && data.yaw is number && data.yaw >= -1000 && data.yaw <= 1000
+        && data.pitch is number && data.pitch >= -3.2 && data.pitch <= 3.2
+        && data.health is number && data.health >= 0 && data.health <= 20
+        && data.hunger is number && data.hunger >= 0 && data.hunger <= 20
+        && data.editsJson is string && data.editsJson.size() <= 200000
+        && data.inventoryJson is string && data.inventoryJson.size() <= 16000
+        && data.armorJson is string && data.armorJson.size() <= 4000
+        && data.offhandJson is string && data.offhandJson.size() <= 1000
+        && data.chestsJson is string && data.chestsJson.size() <= 60000
+        && data.furnacesJson is string && data.furnacesJson.size() <= 30000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/worlds/{worldId} {
+      allow get: if isVerified() && isValidId(userId) && isValidId(worldId) && userId == request.auth.uid;
+      allow list: if isVerified() && isValidId(userId) && userId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidId(worldId)
+        && userId == request.auth.uid
+        && isValidUserWorld(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidId(worldId)
+        && userId == request.auth.uid
+        && isValidUserWorld(incoming(), userId)
+        && existing().ownerId == userId
+        && incoming().ownerId == existing().ownerId
+        && incoming().seed == existing().seed
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isVerified()
+        && isValidId(userId)
+        && isValidId(worldId)
+        && userId == request.auth.uid
+        && existing().ownerId == userId;
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() && existing().status == 'open';
+
+      allow create: if isVerified()
+        && isValidId(roomId)
+        && isValidRoom(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(roomId)
+        && isValidRoom(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().seed == existing().seed
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'status', 'dayTime', 'updatedAt']);
+
+      allow delete: if isVerified()
+        && isValidId(roomId)
+        && existing().ownerId == request.auth.uid;
+
+      match /players/{playerId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(playerId) && roomExists(roomId);
+        allow list: if isSignedIn() && roomIsOpen(roomId);
+
+        allow create: if isVerified()
+          && isValidId(roomId)
+          && isValidId(playerId)
+          && playerId == request.auth.uid
+          && isValidRoomPlayer(incoming())
+          && incoming().updatedAt == request.time
+          && roomIsOpen(roomId);
+
+        allow update: if isVerified()
+          && isValidId(roomId)
+          && isValidId(playerId)
+          && playerId == request.auth.uid
+          && isValidRoomPlayer(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'x', 'y', 'z', 'yaw', 'pitch', 'heldId', 'updatedAt'])
+          && roomIsOpen(roomId);
+
+        allow delete: if isVerified()
+          && isValidId(roomId)
+          && isValidId(playerId)
+          && (playerId == request.auth.uid || isRoomOwner(roomId));
+      }
+
+      match /blockEdits/{editId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(editId) && roomExists(roomId);
+        allow list: if isSignedIn() && roomIsOpen(roomId);
+
+        allow create: if isVerified()
+          && isValidId(roomId)
+          && isValidId(editId)
+          && isValidBlockEdit(incoming())
+          && incoming().updatedAt == request.time
+          && roomIsOpen(roomId);
+
+        allow update: if isVerified()
+          && isValidId(roomId)
+          && isValidId(editId)
+          && isValidBlockEdit(incoming())
+          && incoming().x == existing().x
+          && incoming().y == existing().y
+          && incoming().z == existing().z
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['authorId', 'blockId', 'updatedAt'])
+          && roomIsOpen(roomId);
+
+        allow delete: if isVerified()
+          && isValidId(roomId)
+          && isValidId(editId)
+          && isRoomOwner(roomId);
+      }
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(messageId) && roomExists(roomId);
+        allow list: if isSignedIn() && roomIsOpen(roomId);
+
+        allow create: if isVerified()
+          && isValidId(roomId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().createdAt == request.time
+          && roomIsOpen(roomId);
+
+        allow update: if false;
+
+        allow delete: if isVerified()
+          && isValidId(roomId)
+          && isValidId(messageId)
+          && (existing().uid == request.auth.uid || isRoomOwner(roomId));
+      }
+    }
+  }
+}

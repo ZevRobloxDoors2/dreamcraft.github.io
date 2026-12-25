@@ -1322,7 +1322,10 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         if (!game.mp?.ready) {
-            setMpStatus('Multiplayer is still initializing...', true);
+            const errMsg = game.mp?.initError
+                ? `Multiplayer unavailable: ${game.mp.initError}`
+                : 'Multiplayer is still initializing...';
+            setMpStatus(errMsg, true);
             return;
         }
         setMpStatus('Saving username...');

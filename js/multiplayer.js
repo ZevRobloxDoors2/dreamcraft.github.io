@@ -252,6 +252,7 @@ export class MultiplayerManager {
 
         this.ready = false;
         this.authReady = false;
+        this.initError = '';
         this.user = null;
         this.username = readStoredUsername();
         this.roomId = null;
@@ -301,12 +302,19 @@ export class MultiplayerManager {
 
     async init() {
         try {
-            const resp = await fetch('/firebase-applet-config.json');
-            if (!resp.ok) throw new Error('Missing Firebase config');
+            const configUrl = new URL('../firebase-applet-config.json', import.meta.url);
+            const resp = await fetch(configUrl, { cache: 'no-store' });
+            if (!resp.ok) {
+                throw new Error(`Missing Firebase config (${resp.status}) at ${configUrl.pathname}`);
+            }
             const cfg = await resp.json();
+            if (!cfg || !cfg.apiKey || !cfg.projectId || !cfg.firestoreDatabaseId) {
+                throw new Error('Invalid Firebase config file.');
+            }
             this.app = getApps().length ? getApp() : initializeApp(cfg);
             this.auth = getAuth(this.app);
             this.db = getFirestore(this.app, cfg.firestoreDatabaseId);
+            this.initError = '';
             this.ready = true;
 
             onAuthStateChanged(this.auth, async (user) => {
@@ -340,7 +348,8 @@ export class MultiplayerManager {
         } catch (err) {
             this.ready = false;
             this.authReady = true;
-            if (this.callbacks.onAuthChange) this.callbacks.onAuthChange(null);
+            this.initError = err instanceof Error ? err.message : 'Missing Firebase config';
+            if (this.callbacks.onAuthChange) this.callbacks.onAuthChange(null, this.username);
             console.error('Multiplayer init error:', err);
         }
     }
